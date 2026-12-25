@@ -1,0 +1,1186 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Лиора · Чат</title>
+<script>try{if(localStorage.getItem('liora_theme')==='dark')document.documentElement.setAttribute('data-theme','dark')}catch(e){}</script>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<style>
+  :root{
+    --bg:#ffffff; --hov:#f2f3f5; --act:#e8eaee; --line:#e4e6ea; --line2:#d5d8dd;
+    --tx:#141518; --tx2:#3c4046; --tx3:#5f6470;
+    --acc:#1a5fd0; --err:#c0392b; --warn:#b45309;
+  }
+  *{box-sizing:border-box; margin:0; padding:0}
+  html,body{height:100%}
+  body{font:15px/1.5 "Segoe UI", Roboto, Arial, sans-serif; background:#fff; color:var(--tx); display:flex; flex-direction:column; overflow:hidden; scrollbar-color:#b9bdc4 transparent}
+  header{display:flex; align-items:center; gap:6px 10px; padding:8px 14px; background:#fff; border-bottom:1px solid var(--line); flex:0 0 auto; flex-wrap:wrap}
+  .logo{font-size:16px; font-weight:700; letter-spacing:.5px; white-space:nowrap; padding-right:6px}
+  .navtab{font-size:14px; padding:6px 14px; background:none; border:none; color:var(--tx2); cursor:pointer; border-radius:8px; font-family:inherit; white-space:nowrap}
+  .navtab:hover{background:var(--hov)}
+  .navtab.on{background:var(--hov); color:var(--tx); font-weight:600}
+  .spacer{flex:1}
+  /* ---- вид «Чаты»: слева панель Лиоры, справа чат ---- */
+  #viewChat{flex:1 1 auto; display:none; min-height:0}
+  #viewChat.on{display:grid; grid-template-columns:250px minmax(0,1fr); grid-template-rows:minmax(0,1fr); min-height:0}
+  /* панель открыта: сайдбар | чат | рабочая панель Лиоры — СПРАВА от чата.
+     ЯВНЫЙ grid-row:1 у всех трёх — без него автозаполнение роняет чат во
+     второй ряд (курсор автоплейса возвращается с col3 на col2) и весь
+     низ сайдбара уезжает вверх, а чат — вниз */
+  #viewChat.panelon{display:grid; grid-template-columns:250px minmax(0,1.2fr) minmax(320px,.8fr); grid-template-rows:minmax(0,1fr); min-height:0}
+  #viewChat.panelon aside{grid-column:1; grid-row:1}
+  #viewChat.panelon #chatCol{grid-column:2; grid-row:1}
+  #viewChat.panelon #filePanel{grid-column:3; grid-row:1}
+  /* ---- левая панель чатов: белая ---- */
+  /* низ (логин/пароль/выйти) живёт ВНЕ прокрутки — не сдвигается никогда */
+  aside{background:#fff; border-right:1px solid var(--line); overflow:hidden; padding:12px 10px 10px; display:flex; flex-direction:column; min-width:0}
+  #sideScroll{flex:1 1 auto; overflow-y:auto; min-height:0; scrollbar-color:#b9bdc4 transparent}
+  .sideitem{display:flex; align-items:center; gap:10px; width:100%; padding:9px 10px; background:none; border:none; border-radius:9px; color:var(--tx); font:15px "Segoe UI", Roboto, Arial, sans-serif; cursor:pointer; text-align:left}
+  .sideitem:hover{background:var(--hov)}
+  .sideitem svg{flex:0 0 auto; color:var(--tx2)}
+  .sidehead{font-size:12px; text-transform:uppercase; letter-spacing:1px; color:var(--tx3); margin:16px 10px 6px; white-space:nowrap; font-weight:600}
+  #sessList{display:flex; flex-direction:column; gap:1px; min-height:20px}
+  .sess{display:flex; align-items:center; gap:6px; padding:7px 10px; border:none; border-radius:9px; cursor:pointer; color:var(--tx); min-width:0; background:none; font-family:inherit}
+  .sess:hover{background:var(--hov)}
+  .sess.on{background:var(--act)}
+  .sess .t{flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:14px}
+  .sess .n{color:var(--tx3); font-size:12px}
+  .sess .del,.sess .ren{background:none; border:none; color:var(--tx3); padding:0 3px; font-size:14px; opacity:.5; cursor:pointer; flex:0 0 auto; font-family:inherit}
+  .sess:hover .del,.sess:hover .ren{opacity:1}
+  .sess .del:hover{color:var(--err)}
+  .sess .more{background:none; border:none; color:var(--tx3); padding:0 3px; font-size:15px; letter-spacing:1px; opacity:.5; cursor:pointer; flex:0 0 auto; font-family:inherit; line-height:1}
+  .sess:hover .more{opacity:1}
+  .sess .more:hover{color:var(--tx)}
+  .chatmenu{position:fixed; z-index:1200; background:#fff; border:1px solid var(--line2); border-radius:9px; padding:4px; display:flex; flex-direction:column; gap:1px; min-width:128px; box-shadow:0 8px 22px rgba(20,21,24,.16)}
+  .chatmenu button{background:none; border:none; color:var(--tx); text-align:left; padding:8px 12px; font-size:13px; border-radius:6px; cursor:pointer; font-family:inherit}
+  .chatmenu button:hover{background:var(--hov)}
+  .chatmenu .mi-del:hover{color:var(--err)}
+  .sess .ren:hover{color:var(--acc)}
+  .sess .rname{background:#fff; border:1px solid var(--acc); color:var(--tx); font:inherit; padding:1px 4px; width:120px; border-radius:5px}
+  .empty{color:var(--tx3); font-size:13px; padding:4px 10px; font-style:italic}
+  #sideBottom{flex:0 0 auto; border-top:1px solid var(--line); margin-top:8px; padding-top:9px; display:flex; flex-wrap:wrap; align-items:center; gap:2px 6px; min-width:0}
+  .alab{color:var(--tx3); font-size:12px; flex:0 0 auto}
+  #accName{overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:13px; color:var(--tx2); font-weight:600; flex:0 1 auto; max-width:110px}
+  #accTimer{display:none; flex:1 0 100%; font-size:11px; color:#c9a227; font-weight:600}
+  #accRole{font-size:11px; font-weight:700; letter-spacing:.3px; border-radius:6px; padding:2px 8px; white-space:nowrap; color:#fff; background:#8b93a0; flex:0 0 auto}
+  #accRole.owner{background:#d4af37; color:#241d05}   /* золото */
+  #accRole.admin{background:#4a6fb5}
+  #accRole.user{background:#8b93a0}
+  #accRole.frozen{background:#b3261e}                 /* заморожен */
+  #accSep{color:var(--tx3); font-size:12px; flex:0 0 auto}
+  #pwMask{font-size:13px; color:var(--tx2); letter-spacing:2px; max-width:90px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:0 1 auto}
+  #btnEye{background:none; border:none; color:var(--tx3); cursor:pointer; padding:3px; display:flex; border-radius:6px; flex:0 0 auto}
+  #btnEye:hover{color:var(--tx); background:var(--hov)}
+  #btnLogout{background:none; border:none; color:var(--tx2); font:14px "Segoe UI", Roboto, Arial, sans-serif; cursor:pointer; padding:6px 8px; border-radius:8px; white-space:nowrap; flex:0 0 auto; margin-left:auto}
+  #btnLogout:hover{background:var(--hov); color:var(--tx)}
+  /* ---- рабочая панель Лиоры (справа от чата) ---- */
+  #filePanel{display:none; background:#fff; border-left:1px solid var(--line); min-width:0; flex-direction:column}
+  #viewChat.panelon #filePanel{display:flex}
+  #fpHead{padding:10px 14px 8px; border-bottom:1px solid var(--line); background:#fff; min-width:0}
+  #fpNotice{display:none; padding:8px 14px 10px; font-size:12px; color:#c9a227; font-weight:600; letter-spacing:.2px; text-align:center; border-top:1px solid var(--line); background:#fff}   /* заметно, но не кричит: жёлтый текст без ячейки */
+  #diskNote{font-size:10.5px; opacity:.55; text-align:center; padding:2px 14px 6px; color:var(--tx); letter-spacing:.2px; flex:0 0 auto}   /* заметка про место: видно, но не бросается в глаза */
+  #fpTop{display:flex; align-items:center; gap:8px}
+  #fpTitle{font-size:14px; font-weight:700; color:var(--tx); white-space:nowrap}
+  #fpName{display:block; margin-top:6px; font-size:14px; color:var(--tx2); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-height:18px}
+  #fpTabs{display:flex; gap:5px; padding:8px 14px 0; flex-wrap:wrap}
+  #fpTabs .del{background:none; border:none; color:var(--tx3); padding:0 0 0 3px; cursor:pointer; font-size:13px}
+  #fpBody{flex:1; overflow:auto; padding:12px 14px; font-size:13px}
+  #fpBody pre{white-space:pre; font:12.5px/1.5 Consolas, "Courier New", monospace; color:#1c1e22; background:#f7f8fa; border:1px solid var(--line); border-radius:8px; padding:12px; overflow:auto; max-width:100%}
+  #fpBody img{max-width:100%; height:auto; border:1px solid var(--line); border-radius:8px; display:block; margin:0 auto}
+  #fpBody embed{width:100%; height:calc(100vh - 220px); min-height:420px; border:none; border-radius:8px}
+  #fpBody .xtable{border-collapse:collapse; font-size:12.5px; min-width:100%}
+  #fpBody .xtable td{border:1px solid #dfe2e6; padding:5px 9px; background:#fff; color:#1c1e22}
+  #fpBody .xtable tr:first-child td{background:#eef1f5; font-weight:600; color:var(--tx)}
+  #fpBody .xwrap{overflow-x:auto; border:1px solid var(--line); border-radius:8px}
+  #fpBody .bin{color:var(--tx2); text-align:center; padding:40px 12px}
+  #fpBody .bin a{color:var(--acc)}
+  #fpEmpty{height:100%; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; color:var(--tx3); gap:8px; padding:20px}
+  #fpEmpty .big{font-size:40px}
+  #fpEmpty b{font-size:15px; color:var(--tx2)}
+  #fpEmpty p{font-size:13.5px; max-width:300px; line-height:1.5}
+  /* ---- чат: колонка как у z.ai — узкая, сообщения с двух сторон ---- */
+  #chatCol{position:relative; display:flex; flex-direction:column; min-width:0; min-height:0; background:#ffffff; color:#141518}
+  /* приветственный экран: большой логотип Liora по центру пустого чата */
+  #hero{position:absolute; left:0; right:0; top:0; bottom:100px; display:none; flex-direction:column; align-items:center; justify-content:center; gap:12px; text-align:center; pointer-events:none; user-select:none; z-index:0}
+  #hero.show{display:flex; animation:heroin .5s ease-out}
+  @keyframes heroin{from{opacity:0; transform:translateY(10px)}to{opacity:1; transform:translateY(0)}}
+  #hero .halo{width:clamp(66px,8vw,104px); height:clamp(66px,8vw,104px); border-radius:50%; background:radial-gradient(circle at 32% 28%, #f4f8ff 0%, #e3ecfb 45%, #c3d7f6 100%); box-shadow:0 12px 36px rgba(26,95,208,.16); display:flex; align-items:center; justify-content:center; animation:halo 3.4s ease-in-out infinite}
+  #hero .halo svg{color:#1a5fd0}
+  @keyframes halo{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+  #hero .hlogo{font-size:clamp(58px,9vw,124px); font-weight:800; letter-spacing:.01em; line-height:1.02; background:linear-gradient(120deg,#141518 28%,#1a5fd0 76%,#5b8def 100%); -webkit-background-clip:text; background-clip:text; color:transparent}
+  #hero .hsub{font-size:clamp(13px,1.6vw,16px); color:var(--tx3); max-width:540px; padding:0 22px; line-height:1.5}
+  #log{flex:1 1 auto; overflow-y:auto; overflow-x:hidden; min-height:0; padding:24px max(26px, calc(50% - 480px)) 46px; display:flex; flex-direction:column; gap:18px}
+  .msg{max-width:min(780px, 94%); padding:2px 0; font-size:15.5px; line-height:1.65; white-space:pre-wrap; word-wrap:break-word; color:#141518}
+  .msg.user{align-self:flex-end}
+  .msg.agent{align-self:flex-start}
+  .msg .who{display:block; font-size:11px; letter-spacing:1px; text-transform:uppercase; color:var(--tx3); margin-bottom:3px; font-weight:600}
+  .steps{margin-top:8px; border-top:1px dashed #d9dce1; padding-top:6px}
+  .steps summary{cursor:pointer; font-size:11px; letter-spacing:1px; text-transform:uppercase; color:var(--tx3); font-weight:600}
+  .step{font-size:12.5px; color:var(--tx2); margin-top:5px; padding-left:8px; border-left:1px solid var(--line2)}
+  .step b{color:var(--acc); font-weight:600}
+  .step .th{color:var(--tx3); font-style:italic}
+  .think{margin-top:6px; border:1px dashed #c9cdd6; border-radius:8px; background:#fafbfc; padding:6px 8px; font-size:12.5px; color:var(--tx2); max-height:200px; overflow:auto; white-space:pre-wrap; line-height:1.45}
+  .liveThink{border-top:none; margin-top:0; margin-bottom:6px}
+  .liveThink summary{color:var(--acc)}
+  .chips{display:flex; flex-wrap:wrap; gap:6px; margin-top:8px}
+  .chip{font-size:12.5px; color:var(--tx2); border:1px solid #dfe2e6; border-radius:8px; padding:5px 10px; text-decoration:none; background:#f5f6f8; cursor:pointer; font-family:inherit; font-weight:500; display:inline-flex; align-items:center; gap:6px}
+  .chip:hover{border-color:#c4c9d0; background:#eef0f3; color:var(--tx)}
+  .chip svg{flex:0 0 auto}
+  #fpTabs .chip.on{border-color:#c4c9d0; background:#e8eaee; color:var(--tx)}
+  /* строка ввода: узкая, по центру, строгие кнопки */
+  #inputrow{flex:0 0 auto; display:flex; gap:5px; width:min(960px, calc(100% - 36px)); margin:10px auto 12px; border:1px solid #dcDFe4; border-radius:22px; padding:5px 8px 5px 5px; background:#fff; align-items:flex-end}
+  #in{flex:1; background:transparent; border:0; color:#141518; padding:10px 6px; font:15px "Segoe UI", Roboto, Arial, sans-serif; resize:none; min-height:24px; max-height:160px; outline:none}
+  #in::placeholder{color:#767c87}
+  .rbtn{width:38px; height:38px; border-radius:50%; background:#fff; border:1px solid #dcDFe4; color:#3c4046; flex:0 0 auto; padding:0; cursor:pointer; display:flex; align-items:center; justify-content:center}
+  .rbtn:hover{background:#f3f4f6; border-color:#c4c9d0}
+  #btnMic.rec{background:#fdecec; border-color:#c0392b; color:#c0392b; animation:pulse 1.2s ease-in-out infinite}
+  @keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(192,57,43,.25)}50%{box-shadow:0 0 0 6px rgba(192,57,43,.12)}}
+  #send{width:38px; height:38px; border-radius:50%; background:#111318; border:0; color:#fff; font-size:17px; flex:0 0 auto; padding:0; cursor:pointer}
+  #btnStop{display:none; width:38px; height:38px; border-radius:50%; background:#b3261e; border:0; color:#fff; font-size:15px; flex:0 0 auto; padding:0; cursor:pointer; line-height:1}
+  #btnStop:hover{background:#8f1e17}
+  #send:hover{background:#000}
+  #send:disabled{opacity:.35; cursor:default}
+  #brainInline{flex:0 0 auto; font-size:13px; color:var(--tx2); font-weight:600; padding:0 8px 13px 0; white-space:nowrap; user-select:none}
+  #busy{flex:0 0 auto; display:none; align-items:center; gap:10px; width:min(960px, calc(100% - 36px)); margin:0 auto; padding:6px 10px; font-size:13px; color:var(--tx2); background:#fff}
+  #busy.show{display:flex}
+  #busy .dots{display:flex; gap:5px}
+  #busy .dots i{width:7px; height:7px; border-radius:50%; background:#9aa0a8; animation:dotwave 1.2s ease-in-out infinite}
+  #busy .dots i:nth-child(2){animation-delay:.15s}
+  #busy .dots i:nth-child(3){animation-delay:.3s}
+  @keyframes dotwave{0%,100%{opacity:.3; transform:translateY(0)}50%{opacity:1; transform:translateY(-4px)}}
+  #status{flex:0 0 auto; padding:5px 18px 7px; font-size:12.5px; color:var(--tx2); background:#fff; border-top:1px solid #ececee; min-height:27px}
+  /* вложение-превью над строкой ввода */
+  #imgPrev{display:none; align-items:center; gap:8px; width:min(960px, calc(100% - 36px)); margin:10px auto 0}
+  #imgPrevName{color:var(--tx2); font-size:13px}
+  /* лайтбокс */
+  #lightbox{display:none; position:fixed; inset:0; background:rgba(12,14,18,.78); z-index:50; align-items:center; justify-content:center; flex-direction:column; gap:14px; cursor:zoom-out}
+  #lightboxImg{max-width:92vw; max-height:80vh; border-radius:8px}
+  #lightboxDl{color:#e8edf7; font-size:13px; text-decoration:none}
+
+  #dropzone{display:none; position:fixed; inset:0; z-index:60; background:rgba(37,99,235,.12); border:3px dashed #2563eb; align-items:center; justify-content:center; pointer-events:none}
+  #dropzone span{background:#fff; color:#1f2937; border-radius:12px; padding:14px 22px; font-size:15px; font-weight:600; box-shadow:0 8px 30px rgba(0,0,0,.25)}
+  ::-webkit-scrollbar{width:10px; height:10px}
+  ::-webkit-scrollbar-thumb{background:#b9bdc4; border-radius:5px; border:2px solid #fff}
+  ::-webkit-scrollbar-thumb:hover{background:#989ea8}
+  ::-webkit-scrollbar-track{background:transparent}
+  @media (max-width: 900px){
+    #viewChat.on,#viewChat.panelon{grid-template-columns:1fr}
+    aside{display:none}
+    aside.mobile{display:flex; position:fixed; z-index:30; top:52px; bottom:0; left:0; width:min(300px, 85vw); background:#fff; box-shadow:8px 0 24px rgba(0,0,0,.15)}
+    #filePanel{position:fixed; z-index:29; top:52px; right:0; left:0; bottom:0; width:100vw; background:#fff; box-shadow:0 -8px 24px rgba(0,0,0,.2)}
+    #btnSess{display:inline-block}
+    #brainInline{display:none}
+  }
+  @media (min-width: 901px){ #btnSess{display:none} }
+
+  html[data-theme="dark"]{
+    --bg:#121418; --hov:#1c1f26; --act:#242832; --line:#262a32; --line2:#3a404c;
+    --tx:#e8eaf0; --tx2:#b6bcc8; --tx3:#8b93a2;
+    --acc:#5b8def; --err:#e07a6a; --warn:#d9a441;
+  }
+  html[data-theme="dark"] body{background:#121418; scrollbar-color:#3a404c transparent}
+  html[data-theme="dark"] header{background:#14161b}
+  html[data-theme="dark"] aside{background:#14161b}
+  html[data-theme="dark"] .chatmenu{background:#1c1f26; box-shadow:0 8px 22px rgba(0,0,0,.5)}
+  html[data-theme="dark"] .sess .rname{background:#1c1f26}
+  html[data-theme="dark"] #filePanel,html[data-theme="dark"] #fpHead,html[data-theme="dark"] #fpNotice,html[data-theme="dark"] #busy,html[data-theme="dark"] #status,html[data-theme="dark"] #imgDrop{background:#14161b}
+  html[data-theme="dark"] #status{border-top-color:#262a32}
+  html[data-theme="dark"] #fpBody pre{color:#d6dae2; background:#191c22}
+  html[data-theme="dark"] #fpBody .xtable td{border-color:#2e3340; background:#171a20; color:#d6dae2}
+  html[data-theme="dark"] #fpBody .xtable tr:first-child td{background:#22262f}
+  html[data-theme="dark"] #chatCol{background:#121418; color:#e8eaf0}
+  html[data-theme="dark"] .msg{color:var(--tx)}
+  html[data-theme="dark"] .steps{border-top-color:#3a404c}
+  html[data-theme="dark"] .think{background:#181b21; border-color:#3a404c}
+  html[data-theme="dark"] .chip{background:#1c1f26; border-color:#2e3340}
+  html[data-theme="dark"] .chip:hover{background:#242832; border-color:#3a4150; color:var(--tx)}
+  html[data-theme="dark"] #fpTabs .chip.on{background:#2e3340; border-color:#3a4150; color:var(--tx)}
+  html[data-theme="dark"] .chip:hover{border-color:#3a404c; background:#242832}
+  html[data-theme="dark"] #inputrow{background:#1c1f26; border-color:#2e3340}
+  html[data-theme="dark"] #in{color:var(--tx)}
+  html[data-theme="dark"] #in::placeholder{color:var(--tx3)}
+  html[data-theme="dark"] .rbtn{background:#1c1f26; border-color:#2e3340; color:#b6bcc8}
+  html[data-theme="dark"] .rbtn:hover{background:#242832; border-color:#3a404c}
+  html[data-theme="dark"] #hero .halo{background:radial-gradient(circle at 32% 28%, #1a2233 0%, #14203a 45%, #0f1930 100%); box-shadow:0 12px 36px rgba(0,0,0,.45)}
+  html[data-theme="dark"] #hero .halo svg{color:#5b8def}
+  html[data-theme="dark"] #hero .hlogo{background:linear-gradient(120deg,#e8eaf0 28%,#5b8def 76%,#8fb0f7 100%); -webkit-background-clip:text; background-clip:text}
+  html[data-theme="dark"] #dropzone span{background:#1c1f26; color:#e8eaf0}
+  html[data-theme="dark"] ::-webkit-scrollbar-thumb{background:#3a404c; border-color:#121418}
+  html[data-theme="dark"] ::-webkit-scrollbar-thumb:hover{background:#4a5160}
+  @media (max-width: 900px){
+    html[data-theme="dark"] aside.mobile{background:#14161b}
+    html[data-theme="dark"] #filePanel{background:#14161b}
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">Лиора</div>
+  <button class="navtab on" id="tabChat">Чаты</button>
+  <button class="navtab" id="btnPanel" title="Панель Ліоры — рабочие файлы и журнал" aria-label="Панель Ліоры">🛠</button>
+  <span class="spacer"></span>
+  <button class="navtab" id="btnSess" title="Чаты">☰</button>
+  <button class="navtab" id="themeBtn" title="Светлая/тёмная тема">🌙</button>
+</header>
+
+<main id="viewChat" class="on">
+  <aside id="sidebar">
+    <div id="sideScroll">
+      <button class="sideitem" id="btnHome" title="Новый чат">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.7V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.7"/></svg>
+        <span>Home</span>
+      </button>
+      <div class="sidehead">Chats</div>
+      <div id="sessList"><div class="empty">Загрузка…</div></div>
+    </div>
+    <div id="sideBottom">
+      <span id="accTimer"></span>
+      <span id="accRole">…</span>
+      <span class="alab">Логин:</span>
+      <span id="accName">…</span>
+      <span id="accSep">·</span>
+      <span class="alab">Пароль:</span>
+      <span id="pwMask">••••••</span>
+      <button id="btnEye" title="Показать пароль"></button>
+      <button id="btnLogout" title="Выйти из аккаунта">Выйти</button>
+    </div>
+  </aside>
+
+  <section id="filePanel">
+    <div id="fpHead">
+      <div id="fpTop">
+        <span id="fpTitle">🗂 Панель Лиоры</span>
+        <span class="spacer"></span>
+        <a id="fpDl" class="chip" href="#" target="_blank" style="text-decoration:none"></a>
+        <button class="chip" id="fpInteg" style="border:none; color:var(--tx2)">Подключения</button>
+        <button class="chip" id="fpClose" style="border:none; color:var(--tx2)">Скрыть</button>
+      </div>
+      <span id="fpName"></span>
+    </div>
+    <div id="fpTabs"></div>
+    <div id="fpBody"></div>
+    <div id="fpSupa" style="margin:0 14px 8px; padding:8px 12px; font-size:12.5px; line-height:1.45"><span style="display:block; color:var(--tx2)">Ліора умеет подключаться к сервисам и программам — <b>Supabase</b>, <b>GitHub</b>, <b>Blender (3D)</b> и другим. Что это даёт и как подключить — спроси Ліору в чате или открой «Подключения» сверху.</span></div>
+    <div id="fpSupaOwner" style="display:none; margin:0 14px 8px; padding:8px 12px; font-size:12.5px; line-height:1.45"><span style="display:block; color:#1e8a4c"><b>Supabase:</b> Лиора умеет работать с Supabase — привяжи <b>свой</b> проект к любому чату (1 проект на чат, до 10 на аккаунт) и строй там что угодно: таблицы, данные, базы для агентов, код приложений. Скажи «хочу свой supabase» — даст инструкцию и привяжет. Отвязать: «отвяжи supabase».</span><span style="display:block; margin-top:5px; color:#2456a8"><b>GitHub:</b> Лиора умеет работать и с GitHub — привяжи свой репозиторий к чату: читать/писать/удалять файлы, коммитить, создавать репозитории и issues. Скажи «хочу привязать github» или «хочу привязать репо https://github.com/владелец/репозиторий» — даст инструкцию и привяжет.</span></div>
+    <div id="fpNotice"></div>
+  </section>
+
+  <div id="integModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,.45); z-index:1000; align-items:center; justify-content:center; padding:16px">
+    <div style="background:#fff; border-radius:14px; max-width:560px; width:100%; max-height:82vh; overflow:auto; padding:18px; box-shadow:0 10px 40px rgba(0,0,0,.25)">
+      <div style="font-weight:700; margin-bottom:10px; font-size:15px">🔌 Подключения Ліоры</div>
+      <div id="integUser" style="font-size:13.5px; line-height:1.55; color:#2c3138">Подключения Ліоры — сервисы и программы:
+        <br><br>• <b>Blender (3D)</b> — Ліора строит 3D-модели в твоём Blender на твоём компьютере (подключается из чата: скажи «подключить блендер»)<br>
+        • <b>Supabase</b> — облачная база и хранилище файлов<br>
+        • <b>GitHub</b> — публикация кода и сайтов<br><br>
+        Supabase и GitHub настраивает владелец сервера. Личные (например, свой Blender) — просто попроси Ліору в чате: она даст инструкцию по шагам.<br><br>
+        Также у Ліоры есть <b>Ревизор</b> — проверяет твои файлы на уязвимости и опасный код: просто скажи в чате «проверь мои файлы».
+      </div>
+      <div id="integOwner" style="display:none; font-size:13.5px; line-height:1.55; color:#2c3138">
+        <b>Telegram</b> — бот: сообщения и доставка файлов в любой чат. Подключается владельцем через cloud_settings.txt (TELEGRAM_TOKEN).<br><br>
+        <b>Supabase</b> — облачная база и хранилище файлов. Подключается владельцем через cloud_settings.txt (SUPABASE_URL / SUPABASE_KEY).<br><br>
+        <b>Blender (3D)</b> — Ліора строит 3D-модели в твоём Blender на твоём компьютере. Подключение за минуту: скажи в чате «подключить блендер» — Ліора даст токен и файл аддона liora_blender_addon.py (кнопка «Скачать аддон» ниже или ссылка /blender/addon.py), в Blender: Edit → Preferences → Add-ons → Install → галочка → в 3D-окне N → вкладка Liora → токен → Connect. Один Blender на аккаунт.<br><br>
+        <b>Ревизор (Strix/облако)</b> — безопасность: работает всегда, проверяет сайт после каждого обновления.<br><br>
+        <b>Мозг (LLM API)</b> — любой OpenAI-совместимый endpoint в cloud_settings.txt.<br><br>
+        Хочешь подключить что-то ещё — просто напиши об этом в чат.
+      
+      </div>
+      <div style="margin-top:12px; text-align:right"><button class="chip" id="integClose" style="border:none; color:var(--tx2)">Закрыть</button></div>
+    </div>
+  </div>
+
+  <section id="chatCol">
+    <div id="hero">
+      <div class="halo"><svg width="44" height="44" viewBox="0 0 24 24" fill="currentColor"><path d="M12 1.8l2.5 7.7 7.7 2.5-7.7 2.5L12 22.2l-2.5-7.7L1.8 12l7.7-2.5z"/></svg></div>
+      <div class="hlogo">Liora</div>
+      <div class="hsub">твой личный ИИ-помощник — спроси что угодно, дай задачу или пришли файл</div>
+    </div>
+    <div id="log"></div>
+    <div id="busy"><span class="dots"><i></i><i></i><i></i></span><span id="busyStep">Лиора думает…</span></div>
+    <div id="imgPrev" title="Вложения сообщения"></div>
+    <div id="inputrow">
+      <button id="btnPlus" class="rbtn" title="Прикрепить файл или фото (можно Ctrl+V)">+</button>
+      <button id="btnDir" class="rbtn" title="Прикрепить ПАПКУ целиком (с подпапками)">📁</button>
+      <textarea id="in" rows="1" placeholder="Спроси что угодно или дай задачу"></textarea>
+      <span id="brainInline" title="Текущая версия облачного мозга">…</span>
+      <button id="btnMic" class="rbtn" title="Говорить с Лорой голосом"></button>
+      <button id="btnStop" title="Остановить ответ и отозвать сообщение">■</button>
+      <button id="send" title="Отправить">↑</button>
+      <input type="file" id="fileImg" style="display:none" multiple title="Можно выбрать сразу несколько">
+      <input type="file" id="fileDir" style="display:none" webkitdirectory multiple title="Папка целиком">
+    </div>
+    <div id="lightbox">
+      <img id="lightboxImg" alt="просмотр">
+      <a id="lightboxDl" href="#" download>↓ скачать оригинал</a>
+    </div>
+    <div id="dropzone"><span>Отпусти файл здесь — прикреплю к сообщению 📎</span></div>
+    <div id="status"></div>
+    <div id="diskNote">У Лиоры пока нет большой базы данных — место ограничено: файлы, которые 5 часов никто не менял, удаляются автоматически — но Лиора помнит их сжатый образ и вернёт по просьбе. Извините!</div>
+  </section>
+</main>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+let sessionId = null, busy = false, busyTimer = null;
+const streamingSids = new Set();   // какие чаты сейчас отвечают: занятость ПО-ЧАТОВАЯ — в другом чате можно спрашивать параллельно
+const fpOpen = [];   // имена открытых файлов в панели
+let fpActive = -1;
+/* строгие линейные иконки вместо эмодзи */
+const SVG_MIC = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0"/><path d="M12 18v3"/></svg>';
+const SVG_EYE = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+const SVG_EYE_OFF = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/><path d="M4 4l16 16"/></svg>';
+const SVG_FILE = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5"/></svg>';
+
+(function () {
+  const btn = document.getElementById('themeBtn');
+  const set = (t) => {
+    document.documentElement.setAttribute('data-theme', t);
+    try { localStorage.setItem('liora_theme', t); } catch (e) { /* приватный режим */ }
+    btn.textContent = t === 'dark' ? '☀️' : '🌙';
+    btn.title = t === 'dark' ? 'Включить светлую тему' : 'Включить тёмную тему';
+  };
+  set(document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light');
+  btn.addEventListener('click', () => set(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark'));
+})();
+
+async function api(path, opts) {
+  const r = await fetch(path, Object.assign({headers:{'Content-Type':'application/json'}}, opts||{}));
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error || ('HTTP '+r.status));
+  return j;
+}
+function status(t){ $('status').textContent = t; }
+
+/* ---- верхние разделы ---- */
+function switchView(v){
+  if (v === 'studio') v = 'chat';   // вид «studio» вырезан (v48.4) — у старых посетителей он сохранён в localStorage, не даём пустой экран
+  $('viewChat').classList.toggle('on', v === 'chat');
+  $('tabChat').classList.toggle('on', v === 'chat');
+  localStorage.setItem('liora_view', v);
+}
+$('tabChat').onclick = () => switchView('chat');
+$('btnSess').onclick = () => $('sidebar').classList.toggle('mobile');
+$('btnPanel').onclick = () => setPanel(!$('viewChat').classList.contains('panelon'));   // сборка 70: кнопка панели в шапке
+/* рабочая панель: открыть/скрыть. Кнопки в шапке больше нет —
+   панель открывается сама, когда Лиора работает с файлами (или по её команде).
+   Если чат был прокручен до низа — после перестройки удерживаем его там,
+   чтобы содержимое не «уезжало» при открытии панели */
+function setPanel(on){
+  const log = $('log');
+  const nearBottom = log.scrollTop + log.clientHeight >= log.scrollHeight - 60;
+  $('viewChat').classList.toggle('panelon', on);
+  if (nearBottom) requestAnimationFrame(() => { log.scrollTop = log.scrollHeight; });
+  if (on) loadFilesPolicy();
+}
+function stickBottom() {   // липкий скролл: приливаем к низу, только если пользователь и так был внизу —
+  const log = $('log');    // если ушёл вверх читать историю — не тянем его за печатающим ответом
+  return log.scrollTop + log.clientHeight >= log.scrollHeight - 90;
+}
+let fpPolicyShown = null;
+async function loadFilesPolicy(){   // предупреждение о лимитах файлов — только для не-владельцев
+  try {
+    const d = await api('/api/files');
+    const el = $('fpNotice');
+    if (d.policy) { el.textContent = '⚠ ' + d.policy; el.style.display = 'block'; fpPolicyShown = d.policy; }
+    else el.style.display = 'none';
+  } catch(e){ /* панель не зависит от этого запроса */ }
+}
+
+/* ---- аккаунт внизу: «Логин: … · Пароль: …» в один ряд, пароль за глазиком ---- */
+let pwShown = false, savedPw = '', mePw = '', ME = null;   // ME: роль нужен для строки мозга (видит её только админ)
+try { savedPw = sessionStorage.getItem('liora_pw') || ''; } catch(e){}
+function realPw(){ return mePw || savedPw; }
+async function refreshMe(){
+  try {
+    const me = await api('/api/me');
+    ME = me;
+    $('accName').textContent = me.login || 'гость';
+    const role = me.role || (me.owner ? 'owner' : (me.admin ? 'admin' : 'user'));
+    const rl = $('accRole');
+    rl.textContent = role === 'owner' ? 'владелец' : role === 'admin' ? 'админ' : role === 'frozen' ? 'заморожен' : 'пользователь';
+    rl.className = role;
+    rl.title = role === 'owner' ? 'Полный контроль над агентом через чат' : role === 'admin' ? 'Администратор сайта' : role === 'frozen' ? 'Сессия заморожена — продление у владельца' : 'Обычный пользователь';
+    meTimer = me.timer || null;
+    renderTimer();
+    $('fpSupaOwner').style.display = me.owner ? 'block' : 'none';
+    $('diskNote').textContent = me.owner ? 'У Лиоры пока нет большой базы данных — место ограничено: файлы, которые 5 часов никто не менял, удаляются автоматически — но Лиора помнит их сжатый образ и вернёт по просьбе (у тебя — бессрочно). Извините!' : 'У Лиоры пока нет большой базы данных — место ограничено: файлы, которые 5 часов никто не менял, удаляются автоматически — но Лиора помнит их сжатый образ и вернёт по просьбе. Извините!';
+    $('diskNote').textContent = me.owner ? 'У Лиоры пока нет большой базы данных — место ограничено: файлы, которые 5 часов никто не менял, удаляются автоматически — но Лиора помнит их сжатый образ и вернёт по просьбе (у тебя — бессрочно). Извините!' : 'У Лиоры пока нет большой базы данных — место ограничено: файлы, которые 5 часов никто не менял, удаляются автоматически — но Лиора помнит их сжатый образ и вернёт по просьбе. Извините!';
+    mePw = me.pw || (me.pwHashed ? '(пароль в хеше — глянуть нельзя)' : '');
+    $('sideBottom').title = me.admin ? 'Аккаунт «' + (me.login || 'гость') + '» · администратор' : 'Аккаунт «' + (me.login || 'гость') + '»';
+  } catch(e){ $('accName').textContent = 'гость'; $('accRole').textContent = 'гость'; }
+  setEye();
+}
+/* отсчёт аккаунта над ролью: дни и часы, без минут и секунд; обновление каждую минуту */
+let meTimer = null;
+function dh(ms){
+  const d = Math.floor(ms / 86400000), h = Math.floor((ms % 86400000) / 3600000), m = Math.floor((ms % 3600000) / 60000);
+  if (d >= 1) return d + ' дн. ' + h + ' ч';   // дни и часы — как раньше
+  if (h >= 1) return h + ' ч';
+  if (m >= 1) return m + ' мин';               // короткие сроки (владелец ставит и минуты) — считаем честно
+  return 'меньше минуты';
+}
+function renderTimer(){
+  const el = $('accTimer');
+  if (!meTimer) { el.style.display = 'none'; return; }
+  el.style.display = 'block';
+  const left = Math.max(0, (meTimer.at || 0) - Date.now());
+  el.textContent = meTimer.kind === 'freeze' ? '⏳ До заморозки аккаунта: ' + dh(left) : '⚠ До удаления аккаунта: ' + dh(left) + ' — попроси администрацию продлить сессию';
+}
+setInterval(renderTimer, 60000);
+function setEye(){
+  $('btnEye').innerHTML = pwShown ? SVG_EYE_OFF : SVG_EYE;
+  $('pwMask').textContent = (pwShown && realPw()) ? realPw() : '••••••';
+  $('btnEye').title = pwShown ? 'Скрыть пароль' : 'Показать пароль';
+}
+$('btnEye').onclick = () => { pwShown = !pwShown; setEye(); };
+setEye();
+$('btnLogout').onclick = async () => {
+  try { sessionStorage.removeItem('liora_pw'); } catch(e){}
+  try { await api('/api/logout', {method:'POST'}); } catch(e){}
+  location.href = '/login.html';
+};
+
+/* ---- индикатор мозга у строки ввода ----
+   Админ видит реальный мозг (обновляется сразу после ответа и при авто-переключении),
+   обычный пользователь — только публичное имя «Liora-1.0», без устройства. */
+let lastBrainShown = null;
+let lastQuota = '';   // «квота за день» из /api/health — показываем админу в подсказке строки мозга
+let lastAlarms = '';  // тревоги по ключам из /api/health: «ключ не принят — выпусти новый»
+function setBrainLabel(text, note){
+  const b = $('brainInline');
+  if (!b) return;
+  b.textContent = text;
+  // модель не красим при тревогах: красная версия выглядела как «этот мозг сломан»,
+  // хотя красным был помечен факт тревоги по ключу. Причина — в подсказке и статусе сверху.
+  b.style.color = '#3c4046';
+  const q = (ME && ME.admin && lastQuota) ? ' · Квота за день: ' + lastQuota : '';
+  const a = (ME && ME.admin && lastAlarms) ? ' · ⚠️ ' + lastAlarms : '';
+  b.title = (note || (ME && ME.admin ? 'Мозг, который ответил последним' : 'Версия Лиоры')) + q + a;
+}
+function showBrain(brain, elapsedNote){
+  if (!ME || !ME.admin || !brain) { setBrainLabel('Liora-1.0', 'Версия Лиоры'); return; }
+  const short = s => String(s).replace(/^glm-/, '').replace('-flash', '');
+  if (lastBrainShown && lastBrainShown !== brain) setBrainLabel(brain, 'Переключила мозг: ' + short(lastBrainShown) + ' → ' + short(brain) + ' (перегрузка — иерархия сама)');
+  else setBrainLabel(brain);
+  lastBrainShown = brain;
+}
+async function refreshHealth(){
+  try {
+    const h = await api('/api/health');
+    lastQuota = h.quota || '';   // только для админа: «glm-4.7-flash 342/1000 · …»
+    lastAlarms = (h.alarms || []).map(a => a['что'] + ' — ' + a['статус']).join(' | ');
+    const b = $('brainInline');
+    if (h.off && !(ME && ME.owner)) {
+      setBrainLabel('Выключен администрацией', 'Агент выключен администрацией');
+      b.style.color = '#c0392b';
+      status('🛑 Агент выключен администрацией. Когда администрация включит его обратно — чат заработает сам.');
+      return;
+    }
+    if (h.alarms && h.alarms.length) {
+      const a = h.alarms[0];
+      status('⚠️ ' + a['что'] + ' — ' + a['статус'] + '. ' + (ME && ME.owner
+        ? 'Выпусти новый: ' + a['выпустить_новый'] + ' → вставь: ' + a['куда_вставить'] + ' — или просто пришли ключ сюда в чат, Лиора установит сама.'
+        : 'Замену сделает администрация — просто подожди, всё заработает.'));
+    }
+    if (h.registered === false || h.llm === 'none') {
+      b.textContent = 'Временно недоступен';
+      b.style.color = '#c0392b';
+      b.title = 'Ключи ещё не вставлены — вставляются прямо в чат';
+      status('Ключи ещё не вставлены: пришли ключ прямо в чат — Ліора вставит сама и проверит у провайдера (перезапуск не нужен). Можно и по-старому: cloud_settings.txt → строка OPENAI_API_KEY → перезапуск START.bat');
+    } else if (h.down) {
+      b.textContent = 'Временно недоступен';
+      b.style.color = '#b45309';
+      b.title = 'Оба мозга не ответили (лимит или сбой)';
+      status('Мозги не ответили (лимит/сбой) — сообщение сохранено, попробуй отправить его ещё раз через минуту');
+    } else if (h.limit) {
+      b.textContent = 'Лимит на день';
+      b.style.color = '#b45309';
+      b.title = 'Дневная квота мозгов исчерпана — общий для всех';
+      status('🤖 Дневной лимит квоты достигнут — он общий для всех. Лиора продолжит отвечать после сброса квоты' + (h.limitReset ? ' (счётчик обнуляется в ' + h.limitReset + ')' : '') + '. Сейчас сообщения не обрабатываются — отправь позже, лимит снимется сам.');
+    } else if (ME && ME.admin && h.brains !== undefined) {
+      showBrain(h.model);   // админ: фактический мозг, обновляется и при авто-переключении
+    } else {
+      setBrainLabel('Liora-1.0', 'Версия Лиоры');
+    }
+  } catch(e){ status('Сервер недоступен: ' + e.message); }
+}
+
+async function refreshSessions(prefetched){
+  const list = prefetched || await api('/api/sessions');
+  const el = $('sessList'); el.innerHTML = '';
+  if (!list.length){ el.innerHTML = '<div class="empty">Пусто — нажми Home</div>'; return; }
+  for (const s of list){
+    const d = document.createElement('div');
+    d.className = 'sess' + (s.id===sessionId?' on':'');
+    d.innerHTML = '<span class="t">'+esc(s.title)+'</span><span class="n">'+s.count+'</span>';
+    const more = document.createElement('button'); more.className='more'; more.textContent='⋮'; more.title='Действия: Delete — удалить чат сразу, Rename — переименовать';
+    more.onclick = ev => {
+      ev.stopPropagation();
+      openChatMenu(more, s, d);
+    };
+    if (!s.adm) d.appendChild(more);   // служебный чат «Администрация»: без удаления/переименования
+    d.onclick = () => loadSession(s.id);
+    el.appendChild(d);
+  }
+}
+
+/* мини-окно действий над чатом (⋮ → Delete / Rename); Delete удаляет СРАЗУ, без подтверждения */
+let chatMenuEl = null;
+function closeChatMenu(){ if (chatMenuEl){ chatMenuEl.remove(); chatMenuEl = null; } }
+function openChatMenu(anchor, s, d){
+  closeChatMenu();
+  chatMenuEl = document.createElement('div'); chatMenuEl.className = 'chatmenu';
+  const del = document.createElement('button'); del.className='mi-del'; del.textContent='Delete'; del.title='Удалить чат сразу';
+  del.onclick = async ev => {
+    ev.stopPropagation(); closeChatMenu();
+    await api('/api/sessions/'+s.id, {method:'DELETE'});
+    if (s.id===sessionId){ sessionId=null; localStorage.removeItem('liora_sid'); $('log').innerHTML=''; await openLatest(); }
+    refreshSessions();
+  };
+  const ren = document.createElement('button'); ren.className='mi-ren'; ren.textContent='Rename'; ren.title='Переименовать чат';
+  ren.onclick = ev => {
+    ev.stopPropagation(); closeChatMenu();
+    const t = d.querySelector('.t');
+    const inp = document.createElement('input'); inp.className='rname'; inp.value = s.title; inp.maxLength = 120;
+    t.replaceWith(inp); inp.focus(); inp.select();
+    const save = async () => {
+      const title = inp.value.trim();
+      try {
+        try {
+        if (title && title !== s.title) await api('/api/rename', { method:'POST', body: JSON.stringify({ id: s.id, title }) });
+      } catch (e) { alert(String((e && e.message) || e)); }
+      } catch (e) { alert(String((e && e.message) || e)); }
+      refreshSessions();
+    };
+    inp.onkeydown = e => { if (e.key==='Enter'){ e.preventDefault(); inp.blur(); } if (e.key==='Escape'){ inp.value = s.title; inp.blur(); } };
+    inp.onblur = save;
+    inp.onclick = e => e.stopPropagation();
+  };
+  chatMenuEl.appendChild(del); chatMenuEl.appendChild(ren);
+  document.body.appendChild(chatMenuEl);
+  const r = anchor.getBoundingClientRect();
+  const w = chatMenuEl.offsetWidth || 130;
+  chatMenuEl.style.left = Math.max(6, Math.min(r.left, window.innerWidth - w - 10)) + 'px';
+  chatMenuEl.style.top = Math.min(r.bottom + 4, window.innerHeight - 90) + 'px';
+}
+document.addEventListener('click', closeChatMenu);
+window.addEventListener('resize', closeChatMenu);
+
+/* ---- рабочая панель Лиоры ---- */
+const FP_EMPTY = '<div id="fpEmpty"><div class="big">🗂</div><b>Здесь работает Лиора</b><p>Попроси её сделать таблицу, отчёт, код или открыть твой файл — содержимое появится здесь само.</p></div>';
+async function openFile(name){
+  if (!fpOpen.includes(name)) fpOpen.push(name);
+  if (fpOpen.length > 8) fpOpen.shift();
+  fpActive = fpOpen.indexOf(name);
+  renderFpTabs();
+  setPanel(true);
+  $('fpName').textContent = name;
+  $('fpDl').href = '/files/' + encodeURIComponent(name);
+  $('fpDl').innerHTML = SVG_FILE + '<span>Скачать</span>';
+  const body = $('fpBody');
+  body.innerHTML = '<div class="empty" style="padding:20px">Загрузка…</div>';
+  try {
+    const f = await api('/api/file?name=' + encodeURIComponent(name));
+    if (f.type === 'text') body.innerHTML = '<pre>'+esc(f.content)+'</pre>';
+    else if (f.type === 'image') body.innerHTML = '<img src="'+f.url+'" alt="'+esc(name)+'">';
+    else if (f.type === 'pdf') body.innerHTML = '<embed src="'+f.url+'" type="application/pdf" title="'+esc(name)+'">';
+    else if (f.type === 'xlsx'){
+      let t = '<div class="xwrap"><table class="xtable">';
+      for (const row of f.rows){
+        t += '<tr>' + row.map(c => '<td>'+esc(c===null||c===undefined?'':c)+'</td>').join('') + '</tr>';
+      }
+      body.innerHTML = t + '</table></div>';
+    }
+    else body.innerHTML = '<div class="bin">Бинарный файл.<br><a href="'+f.url+'" target="_blank">↓ Скачать '+esc(name)+'</a></div>';
+  } catch(e){ body.innerHTML = '<div class="bin">Не удалось открыть: '+esc(e.message)+'</div>'; }
+}
+function renderFpTabs(){
+  const t = $('fpTabs'); t.innerHTML = '';
+  fpOpen.forEach((n,i) => {
+    const c = document.createElement('a');
+    c.className = 'chip' + (i===fpActive?' on':'');
+    c.innerHTML = SVG_FILE + '<span>' + esc(n.length > 22 ? n.slice(0,20)+'…' : n) + '</span>';
+    c.title = n;
+    c.onclick = () => openFile(n);
+    const x = document.createElement('button'); x.className='del'; x.textContent='×';
+    x.onclick = ev => { ev.stopPropagation(); fpOpen.splice(i,1); if (!fpOpen.length){ closePanel(); return; } if (fpActive >= fpOpen.length) fpActive = fpOpen.length-1; renderFpTabs(); openFile(fpOpen[fpActive]); };
+    c.appendChild(x);
+    t.appendChild(c);
+  });
+}
+function closePanel(){
+  fpOpen.length = 0; fpActive = -1;
+  setPanel(false);
+  $('fpTabs').innerHTML = '';
+  $('fpName').textContent = '';
+  $('fpDl').href = '#';
+  $('fpBody').innerHTML = FP_EMPTY;
+}
+$('fpClose').onclick = closePanel;
+const im = $('integModal');
+$('fpInteg').onclick = () => {
+  fetch('/api/me').then(r => r.json()).then(m => {
+    const own = !!m.owner;
+    $('integOwner').style.display = own ? 'block' : 'none';
+    $('integUser').style.display = own ? 'none' : 'block';
+    im.style.display = 'flex';
+  }).catch(() => { im.style.display = 'flex'; });
+};
+$('integClose').onclick = () => { im.style.display = 'none'; };
+im.onclick = (e) => { if (e.target === im) im.style.display = 'none'; };
+
+/* ---- приветственный логотип: показывается, пока в чате нет сообщений ---- */
+function updateHero(){ $('hero').classList.toggle('show', $('log').children.length === 0); }
+
+/* ---- шаги и сообщения ---- */
+function stepHtml(st){
+  const tool = esc(st.tool||'');
+  const args = st.argsPreview ? ' («'+esc(st.argsPreview)+'…»)' : '';
+  let extra = '';
+  try {
+    const r = JSON.parse(st.result||'{}');
+    if (r.results) extra = ' — найдено: ' + r.results.length;
+    if (r.file) extra = ' — файл: ' + esc(r.file);
+  } catch(e){}
+  return '<div class="step"><b>'+tool+'</b>'+args+esc(extra||'')+(st.thought?'<div class="th">'+esc(st.thought)+'</div>':'')+'<div>'+esc((st.result||'').slice(0,220))+'</div></div>';
+}
+function fileChipEl(name){
+  // строгий серый чип-файл: линейная иконка + имя
+  const a = document.createElement('a');
+  a.className = 'chip';
+  a.innerHTML = SVG_FILE + '<span>' + esc(name.length > 34 ? name.slice(0, 32) + '…' : name) + '</span>';
+  a.title = name;
+  return a;
+}
+function addMsg(role, text, steps, image, file, think, files){
+  const d = document.createElement('div');
+  d.className = 'msg ' + (role==='user' ? 'user' : 'agent');
+  let html = '<span class="who">'+(role==='user'?'Вы':'Лиора')+'</span>' + esc(text);
+  if (think) html += '<details class="steps"><summary>💭 Раздумья</summary><div class="think">'+esc(think)+'</div></details>';
+  if (steps && steps.length) html += '<details class="steps"><summary>Шаги агента ('+steps.length+')</summary>' + steps.map(stepHtml).join('') + '</details>';
+  d.innerHTML = html;
+  if (image) {
+    const im = document.createElement('img');
+    im.src = image; im.alt = 'скриншот';
+    im.style.cssText = 'display:block;max-width:min(340px,100%);max-height:280px;border-radius:10px;border:1px solid #dcDFe4;margin:6px 0 2px;cursor:zoom-in';
+    im.onclick = () => showLightbox(image);
+    d.appendChild(im);
+  }
+  if (file) {
+    const a = fileChipEl(file);
+    a.href = '/files/' + encodeURIComponent(file); a.setAttribute('download', '');
+    a.style.cssText = 'display:inline-flex;margin:6px 0 2px';
+    d.appendChild(a);
+  }
+  // файлы, с которыми агент работала в этом ответе, — вложениями под сообщением
+  if (steps || (files && files.length)){
+    const names = [];
+    if (files && files.length) for (const n of files) if (!names.includes(n)) names.push(n);
+    for (const st of (steps||[])) try { const r = JSON.parse(st.result||'{}'); if (r.file && !names.includes(r.file)) names.push(r.file); } catch(e){}
+    if (names.length){
+      const chips = document.createElement('div'); chips.className='chips';
+      for (const n of names){
+        const a = fileChipEl(n);
+        a.onclick = () => openFile(n);
+        chips.appendChild(a);
+      }
+      d.appendChild(chips);
+    }
+  }
+  $('log').appendChild(d);
+  $('log').scrollTop = $('log').scrollHeight;
+  updateHero();
+  return d;
+}
+// живой ответ агента: файлы показываются под сообщением, панель открывается
+// сама (только если агент работала с файлами или попросила показать панель)
+function addMsgWithFiles(role, text, steps, think, files){
+  const d = addMsg(role, text, steps, null, null, think, files);
+  let panelReq = false;
+  for (const st of (steps||[])) if (st.tool === 'open_panel') panelReq = true;
+  const chips = d.querySelectorAll('.chip');
+  if (chips.length){
+    const last = (chips[chips.length-1].textContent || '').trim();
+    if (last) openFile(last);
+  } else if (panelReq) {
+    setPanel(true);
+  }
+  $('log').scrollTop = $('log').scrollHeight;
+}
+async function loadSession(id){
+  const s = await api('/api/sessions/'+id);
+  sessionId = id; localStorage.setItem('liora_sid', id); openChatStamp = null;
+  $('log').innerHTML = '';
+  for (const m of s.messages) {
+    addMsg(m.role, m.content, m.steps, (m.images && m.images[0]) || m.image, m.file, m.think, m.files);
+    const bub = $('log').lastElementChild;
+    for (const im81 of (m.images || []).slice(1)) {   // остальные — тоже
+      const im = document.createElement('img');
+      im.src = im81; im.alt = 'изображение';
+      im.style.cssText = 'display:block;max-width:min(340px,100%);max-height:280px;border-radius:10px;border:1px solid #dcdfe4;margin:6px 0 2px;cursor:zoom-in';
+      im.onclick = () => showLightbox(im81);
+      bub.appendChild(im);
+    }
+    for (const n82 of (m.files || []).slice(m.file ? 1 : 0)) {
+      const a = fileChipEl(n82);
+      a.href = '/files/' + encodeURIComponent(n82); a.setAttribute('download', '');
+      a.style.cssText = 'display:inline-flex;margin:2px 6px 2px 0';
+      bub.appendChild(a);
+    }
+  }
+  updateHero(); updateBusyUI();   // переключился в чат — кнопки и индикатор по СОСТОЯНИЮ ЭТОГО чата
+  if (s.busy && !streamingSids.has(id)) { streamingSids.add(id); updateBusyUI(); startServerBusyPoll(id); }
+  refreshSessions();
+}
+let busyPollTimer = null;
+function startServerBusyPoll(id){
+  if (busyPollTimer) clearInterval(busyPollTimer);
+  busyPollTimer = setInterval(async () => {
+    try {
+      const st = await api('/api/sessions/'+id);
+      if (!st.busy) {
+        clearInterval(busyPollTimer); busyPollTimer = null;
+        if (streamingSids.has(id)) { streamingSids.delete(id); updateBusyUI(); }
+        if (sessionId === id) await loadSession(id);   // подтянуть готовый ответ из истории
+      }
+    } catch (e) { /* сеть моргнула — попробуем на следующем тике */ }
+  }, 3000);
+}
+async function openLatest(){
+  const list = await api('/api/sessions');
+  if (list.length) await loadSession(list[0].id);
+  else await newChat(false);
+}
+async function newChat(open){
+  // ЗАГОТОВКА нового чата: серверный чат НЕ создаётся — он появится
+  // только с ПЕРВЫМ сообщением (send заберёт его id из done-события)
+  sessionId = null; localStorage.removeItem('liora_sid');
+  $('log').innerHTML = '';
+  updateHero(); updateBusyUI();   // заготовка сразу в правильном состоянии (не «думает»)
+  if (open !== false) refreshSessions();
+  if (window.innerWidth <= 900) $('sidebar').classList.remove('mobile');
+}
+function updateBusyUI(){
+  const b = streamingSids.has(sessionId);   // занят ИМЕННО открытый чат; соседний чат живёт своей жизнью
+  busy = b;
+  $('send').disabled = b;
+  $('busy').classList.toggle('show', b);
+  $('btnStop').style.display = b ? 'inline-block' : 'none';
+  if (b){ $('busyStep').textContent = 'Лиора думает…'; }
+  else if (busyTimer){ clearInterval(busyTimer); busyTimer=null; }
+}
+async function send(){
+  if (streamingSids.has(sessionId)) return;   // в ЭТОМ чате уже отвечаю; другой чат не блокирую — каждый чат это отдельная Лиора
+  const ta = $('in');
+  const text = ta.value.trim();
+  if (!text && !pending.length && !uploads82.size) return;
+  if (uploads82.size) {
+    status('Дозагружаю вложения (' + uploads82.size + ')…');
+    try { await Promise.all([...uploads82]); } catch (e) { /* ошибки уже показали статус */ }
+  }
+  sentText = text;
+  let sid0 = sessionId;   // чат, которому адресован ход (null = заготовка: id придёт из done)
+  const mine = () => sessionId === sid0;   // поток рисуется ТОЛЬКО в свой чат — раздумья и текст не перетекают в другие
+  streamingSids.add(sid0); updateBusyUI();
+  ta.value='';
+  addMsg('user', text || (pending.length ? '(' + pending.map(a => a.name).join(', ') + ')' : ''), null, (pending.find(a => a.kind === 'image') || {}).dataUrl || null, (pending.find(a => a.kind === 'file') || {}).name || null);
+  const bub81 = $('log').lastElementChild;
+  for (const im81 of pending.filter(a => a.kind === 'image').slice(1)) {   // остальные картинки — тоже в пузырь
+    const im = document.createElement('img');
+    im.src = im81.dataUrl; im.alt = im81.name;
+    im.style.cssText = 'display:block;max-width:min(340px,100%);max-height:280px;border-radius:10px;border:1px solid #dcdfe4;margin:6px 0 2px;cursor:zoom-in';
+    im.onclick = () => showLightbox(im81.dataUrl);
+    bub81.appendChild(im);
+  }
+  for (const f81 of pending.filter(a => a.kind === 'file').slice(1)) {   // остальные файлы — честными чипами
+    const a = fileChipEl(f81.name);
+    a.href = '/files/' + encodeURIComponent(f81.name); a.setAttribute('download', '');
+    a.style.cssText = 'display:inline-flex;margin:2px 6px 2px 0';
+    bub81.appendChild(a);
+  }
+  sentUserBubble = $('log').lastElementChild;
+  curAbort = new AbortController();
+  const body = { sessionId, message: text };
+  const imgs81 = pending.filter(a => a.kind === 'image').map(a => a.dataUrl);
+  const fls81 = pending.filter(a => a.kind === 'file').map(a => a.name);
+  if (imgs81.length) body.images = imgs81;
+  if (fls81.length) body.files = fls81;
+  clearAttach();
+  let closeStream = () => {};
+  try {
+    const r = await fetch('/api/chat', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body), signal: curAbort.signal});
+    if (!(r.headers.get('content-type')||'').includes('event-stream')) {
+      const j = await r.json().catch(() => ({}));
+      throw new Error(j.error || ('HTTP ' + r.status));
+    }
+    // потоковый ответ: текст Лиоры появляется по мере генерации, шаги — по ходу
+    const reader = r.body.getReader();
+    const dec = new TextDecoder();
+    let buf = '', full = '', steps = [], streamEl = null, txtEl = null, doneEv = null, thinkEl = null, thinkTxt = '';
+    closeStream = () => { if (streamEl){ streamEl.remove(); streamEl = null; txtEl = null; } if (thinkEl){ thinkEl.remove(); thinkEl = null; } };
+    const ensureThink = () => {
+      if (thinkEl) return thinkEl.querySelector('.think');
+      const stick = stickBottom();
+      thinkEl = document.createElement('details');
+      thinkEl.className = 'steps liveThink';
+      thinkEl.open = true;
+      thinkEl.innerHTML = '<summary>💭 Лиора размышляет…</summary><div class="think"></div>';
+      $('log').appendChild(thinkEl);
+      if (stick) $('log').scrollTop = $('log').scrollHeight;
+      return thinkEl.querySelector('.think');
+    };
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let p;
+      while ((p = buf.indexOf('\n\n')) >= 0) {
+        const chunk = buf.slice(0, p); buf = buf.slice(p + 2);
+        if (!chunk.startsWith('data:')) continue;
+        let ev; try { ev = JSON.parse(chunk.slice(5).trim()); } catch(e){ continue; }
+        if (ev.type === 'delta') {
+          full += ev.text;
+          if (!mine()) continue;   // пользователь ушёл в другой чат — НЕ рисуем чужой ответ в его лог (ответ сохранится в своём чате на сервере)
+          if (!streamEl){
+            streamEl = document.createElement('div');
+            streamEl.className = 'msg agent';
+            streamEl.innerHTML = '<span class="who">Лиора</span><span class="txt"></span>';
+            $('log').appendChild(streamEl);
+            txtEl = streamEl.querySelector('.txt');
+            updateHero();
+          }
+          const stick = stickBottom();
+          txtEl.textContent = full;
+          if (stick) $('log').scrollTop = $('log').scrollHeight;
+        } else if (ev.type === 'think') {
+          if (!mine()) { thinkTxt += ev.text; continue; }   // раздумья копятся, но НЕ показываются в другом открытом чате
+          const stick = stickBottom();
+          thinkTxt += ev.text;
+          ensureThink().textContent = thinkTxt;
+          if (stick) $('log').scrollTop = $('log').scrollHeight;
+        } else if (ev.type === 'reset') {
+          full = ''; closeStream(); if (thinkTxt) ensureThink().textContent = thinkTxt;
+        } else if (ev.type === 'step') {
+          steps.push(ev.step);
+          if (!mine()) continue;   // шаги агента тоже только в свой чат
+          if (ev.step.thought || (ev.step.tool !== 'parse_retry')) { thinkTxt += (ev.step.thought ? '\n— ' + ev.step.thought + '\n' : '\n[' + ev.step.tool + ']\n'); ensureThink().textContent = thinkTxt; }
+          if (txtEl) { const stick = stickBottom(); txtEl.textContent = full + '\n— выполняю: ' + ev.step.tool + ' …'; if (stick) $('log').scrollTop = $('log').scrollHeight; }
+        } else if (ev.type === 'tick') {
+          if (mine()) status('Ліора думает… ' + ev.sec + ' с — соединение живое, идёт работа');
+        } else if (ev.type === 'error') {
+          throw new Error(ev.error);
+        } else if (ev.type === 'done') {
+          doneEv = ev;
+        }
+      }
+    }
+    if (doneEv){
+      closeStream();   // sessionId НЕ переключаем: ответ остаётся в СВОЁМ чате — ничего не «перетекает»
+      if (sid0 === null && doneEv.sessionId) {   // чат создан СЕРВЕРОМ этим ходом (заготовка → живой чат): забираем его id
+        sessionId = doneEv.sessionId; localStorage.setItem('liora_sid', sessionId);
+        streamingSids.delete(null); streamingSids.add(sessionId);
+        sid0 = sessionId;
+        updateHero();
+      }
+      if (!mine()) {
+        status('Ответ готов в другом чате — открой его в списке слева');   // пользователь ушёл: ответ уже сохранён в своём чате
+        refreshSessions();
+      } else if (doneEv.aborted) {   // «Стоп» дошёл до сервера: сообщение отозвано и из памяти тоже
+        if (sentUserBubble && sentUserBubble.parentNode) sentUserBubble.remove();
+        if (sentText) ta.value = sentText;
+        status('Остановлено — сообщение отозвано, можно отправить заново');
+      } else {
+        addMsgWithFiles('agent', doneEv.answer || full, doneEv.steps || steps, doneEv.think || (thinkTxt.trim() || null), doneEv.files || null);
+        showBrain(doneEv.brain);   // админ: сразу видно, какой мозг ответил (и переключился ли он)
+        status('Готово за ' + doneEv.elapsed + ' с · шагов агента: ' + (doneEv.steps || []).length);
+      }
+    } else {
+      closeStream();
+      if (mine()) addMsgWithFiles('agent', full || '⚠ пустой ответ', steps, thinkTxt.trim() || null, null);
+    }
+    refreshSessions(); refreshHealth();
+  } catch(e){
+    if (e.name === 'AbortError' || String(e.message).indexOf('__ХОД_ОТМЕНЁН__') >= 0) {
+      closeStream();
+      if (sentUserBubble && sentUserBubble.parentNode) sentUserBubble.remove();
+      if (sentText) ta.value = sentText;
+      status('Остановлено — сообщение отозвано, можно отправить заново');
+      refreshHealth();
+    } else {
+      if (mine()) addMsg('agent', '⚠ ' + e.message);   // ошибка — тоже в свой чат, не в чужой лог
+      if (String(e.message).indexOf('ещё отвечает') >= 0) {   // сервер считает, что ход ещё идёт (ход стартовал в другом окне/вкладке) — показываем Стоп и здесь
+        $('btnStop').style.display = 'inline-block';
+        status('Ход на сервере ещё идёт — нажми ■ Стоп или подожди');
+      } else status('Ошибка: ' + e.message);
+      refreshHealth();
+    }
+  }
+  curAbort = null; sentUserBubble = null;
+  streamingSids.delete(sid0); updateBusyUI();   // освободился ИМЕННО этот чат
+  $('in').focus();
+}
+/* --- кнопка «Стоп»: отозвать сообщение и остановить ход Лиоры --- */
+let curAbort = null, sentText = '', sentUserBubble = null;
+$('btnStop').onclick = async () => {
+  if ($('btnStop').style.display === 'none') return;   // кнопка видна и без «думаю…» (чужой ход на сервере) — нажатие всё равно уходит в /api/stop, там безопасный no-op
+  try { await fetch('/api/stop', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ sessionId })}); } catch(e){}
+  try { if (curAbort) curAbort.abort(); } catch(e){}
+};
+/* --- вложения: фото (глаза) и файлы (в папку агента), Ctrl+V, сжатие --- */
+/* --- вложения (сборки 81-82): МНОГО фото и файлов/ПАПОК за раз, честный чип,
+   Ctrl+V, drag&drop деревьев, сжатие; send ДОЖИДАЕТСЯ всех загрузок --- */
+let pending = [];   // {kind:'image'|'file', name, size, dataUrl, rel}
+const uploads82 = new Set();   // загрузки в полёте: отправка ждёт их завершения
+function trackUpload82(fn){
+  const p = (async () => fn())();
+  uploads82.add(p);
+  p.finally(() => { uploads82.delete(p); }).catch(() => {});
+  return p;
+}
+const MAX_IMG81 = 6, MAX_FILE81 = 40;
+function fmtSize81(n2){ return n2 > 1048576 ? (n2 / 1048576).toFixed(1) + ' МБ' : Math.max(1, Math.round(n2 / 1024)) + ' КБ'; }
+function kindLabel81(a){
+  if (a.kind === 'image') return 'изображение';
+  if (/\.pdf$/i.test(a.name)) return 'PDF-документ';
+  if (/\.(txt|md|csv|json|log|xml|yaml|yml|py|js|html|css|ini|bat|sh)$/i.test(a.name)) return 'текст/код';
+  if (/\.(zip|rar|7z|gz)$/i.test(a.name)) return 'архив';
+  if (/\.(mp4|mov|avi|webm)$/i.test(a.name)) return 'видео';
+  return 'файл';
+}
+function refreshPrev(){
+  const box = $('imgPrev');
+  box.innerHTML = '';
+  box.style.display = pending.length ? 'flex' : 'none';
+  box.style.flexWrap = 'wrap';
+  for (let i = 0; i < pending.length; i++) {
+    const a = pending[i];
+    const chip = document.createElement('span');
+    chip.style.cssText = 'display:inline-flex;align-items:center;gap:6px;padding:4px 8px;border:1px solid #dcdfe4;border-radius:10px;background:#fff;font-size:12px;max-width:250px';
+    if (a.kind === 'image' && a.dataUrl) {
+      const th = document.createElement('img');
+      th.src = a.dataUrl; th.alt = a.name;
+      th.style.cssText = 'width:26px;height:26px;object-fit:cover;border-radius:6px;cursor:zoom-in';
+      th.onclick = () => showLightbox(a.dataUrl);
+      chip.appendChild(th);
+    }
+    const nm = document.createElement('span');
+    nm.textContent = a.name + ' \u00b7 ' + fmtSize81(a.size);
+    nm.title = kindLabel81(a) + ' — вложение ' + (i + 1) + ' из ' + pending.length;
+    nm.style.cssText = 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
+    chip.appendChild(nm);
+    const x = document.createElement('button');
+    x.textContent = '\u2715'; x.title = 'Убрать вложение';
+    x.style.cssText = 'border:0;background:none;cursor:pointer;font-size:13px;color:#888;padding:0 2px';
+    x.onclick = () => { pending.splice(i, 1); refreshPrev(); };
+    chip.appendChild(x);
+    box.appendChild(chip);
+  }
+  $('fileImg').value = '';
+}
+function clearAttach(){ pending = []; refreshPrev(); }
+function showLightbox(src, dl){
+  $('lightboxImg').src = src;
+  $('lightboxDl').href = dl || src;
+  $('lightbox').style.display = 'flex';
+}
+async function attachImageFile(file){
+  return trackUpload82(async () => {
+  try {
+    if (pending.filter(a => a.kind === 'image').length >= MAX_IMG81) { status('Изображений максимум ' + MAX_IMG81 + ' за сообщение — это не прикреплю'); return; }
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('не читается')); i.src = URL.createObjectURL(file); });
+    const MAX = 1600;
+    let w = img.naturalWidth, h = img.naturalHeight;
+    const k = Math.min(1, MAX / Math.max(w, h));
+    w = Math.max(1, Math.round(w * k)); h = Math.max(1, Math.round(h * k));
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const cx = c.getContext('2d');
+    cx.fillStyle = '#fff'; cx.fillRect(0, 0, w, h);
+    cx.drawImage(img, 0, 0, w, h);
+    const dataUrl = c.toDataURL('image/jpeg', 0.85);
+    pending.push({ kind: 'image', name: (file && file.name) ? file.name : ('скриншот ' + new Date().toLocaleTimeString('ru-RU')), size: file.size || Math.round(dataUrl.length * 0.75), dataUrl });
+    // фото остаётся НАСТОЯЩИМ файлом в папке файлов — Ліора может его переслать/сохранить
+    try {
+      c.toBlob(async (blob) => {
+        if (!blob) return;
+        try {
+          const j = await new Promise((res, rej) => {
+            const x = new XMLHttpRequest();
+            x.open('POST', '/api/upload?name=' + encodeURIComponent('photo_' + Date.now() + '.jpg'));
+            x.setRequestHeader('Content-Type', 'application/octet-stream');
+            x.responseType = 'json';
+            x.onload = () => { const jj = x.response || {}; (x.status >= 200 && x.status < 300) ? res(jj) : rej(new Error(jj.error || ('HTTP ' + x.status))); };
+            x.onerror = () => rej(new Error('соединение оборвалось'));
+            x.send(blob);
+          });
+          if (j.name) status('Фото загружено — и как файл тоже: ' + j.name);
+        } catch (e) { /* глаза всё равно увидят картинку; файл — не критично */ }
+      }, 'image/jpeg', 0.85);
+    } catch (e) { /* старый браузер без toBlob — глаза остаются */ }
+    refreshPrev();
+  } catch(e){ status('Не смог обработать картинку: ' + e.message); }
+  });
+}
+async function attachAnyFile(file, relPath82){
+  return trackUpload82(async () => {
+  if (!file) return;
+  if (/^image\//.test(file.type) || /\.(png|jpe?g|webp|gif|bmp)$/i.test(file.name || '')) return attachImageFile(file);
+  const uploadName82 = (relPath82 || file.name || 'file').replace(/[\\/]/g, '__');
+  if (pending.filter(a => a.kind === 'file').length >= MAX_FILE81) { status('Файлов максимум ' + MAX_FILE81 + ' за сообщение — «' + file.name + '» не прикреплю'); return; }
+  if (file.size > 700 * 1048576) { status('Файл больше 700 МБ — не влезет'); return; }
+  try {
+    const j = await new Promise((res, rej) => {   // XHR ради прогресса: большие файлы грузятся с видимым процентом
+      const x = new XMLHttpRequest();
+      x.open('POST', '/api/upload?name=' + encodeURIComponent(uploadName82));
+      x.setRequestHeader('Content-Type', 'application/octet-stream');
+      x.responseType = 'json';
+      x.upload.onprogress = e => { if (e.lengthComputable && e.loaded < e.total) status('Загружаю «' + file.name + '»: ' + Math.round(e.loaded / e.total * 100) + '%'); };
+      x.onload = () => { const jj = x.response || {}; (x.status >= 200 && x.status < 300) ? res(jj) : rej(new Error(jj.error || ('HTTP ' + x.status))); };
+      x.onerror = () => rej(new Error('соединение оборвалось'));
+      x.send(file);
+    });
+    if (!j.name) throw new Error(j.error || 'сервер не подтвердил загрузку');
+    status('Файл загружен: ' + j.name + (relPath82 && relPath82.indexOf('/') > -1 ? ' (из папки: ' + relPath82 + ')' : ''));
+    pending.push({ kind: 'file', name: j.name, size: file.size, dataUrl: null, rel: relPath82 || null });
+    refreshPrev();
+  } catch(e){ status('Не смог загрузить файл: ' + e.message); }
+  });
+}
+$('btnPlus').onclick = () => $('fileImg').click();
+$('fileImg').onchange = e => { for (const f81 of e.target.files) attachAnyFile(f81); };
+$('btnDir').onclick = () => $('fileDir').click();
+$('fileDir').onchange = e => { const lst82 = [...e.target.files]; status('Папка: файлов ' + lst82.length + ' — загружаю…'); for (const f82 of lst82) attachAnyFile(f82, f82.webkitRelativePath || f82.name); };
+$('lightbox').onclick = e => { if (e.target.id !== 'lightboxDl') $('lightbox').style.display = 'none'; };
+$('in').addEventListener('paste', e => {
+  const files = (e.clipboardData || {}).files || [];
+  if (!files.length) return;
+  e.preventDefault();
+  for (const it of files) attachAnyFile(it);
+});
+
+let dragDepth = 0;
+const dropzoneEl = $('dropzone');
+window.addEventListener('dragenter', e => {
+  if (!e.dataTransfer || !(e.dataTransfer.types || []).includes('Files')) return;
+  e.preventDefault(); dragDepth++; dropzoneEl.style.display = 'flex';
+});
+window.addEventListener('dragover', e => { if (dragDepth) e.preventDefault(); });
+window.addEventListener('dragleave', e => { if (dragDepth > 0) dragDepth--; if (!dragDepth) dropzoneEl.style.display = 'none'; });
+window.addEventListener('drop', e => {
+  e.preventDefault(); dragDepth = 0; dropzoneEl.style.display = 'none';
+  const dt82 = e.dataTransfer || {};
+  const entries82 = (dt82.items ? [...dt82.items] : []).map(it => { try { return it.webkitGetAsEntry && it.webkitGetAsEntry(); } catch (er82) { return null; } }).filter(Boolean);
+  const hasDir82 = entries82.some(en => en && en.isDirectory);
+  const files = dt82.files || [];
+  if (!files.length && !hasDir82) return;
+  if (hasDir82) {
+    (async () => {   // папки и вложенные папки — рекурсивно
+      const out82 = [];
+      const walk82 = async (en, base) => {
+        if (en.isFile) { const f82 = await new Promise((rs, rj) => en.file(rs, rj)).catch(() => null); if (f82) out82.push({ file: f82, path: (base ? base + '/' : '') + en.name }); }
+        else if (en.isDirectory) {
+          const rd = en.createReader();
+          const batch82 = () => new Promise((rs) => rd.readEntries(rs, () => rs([])));
+          let b82 = await batch82();
+          while (b82.length) { for (const k82 of b82) await walk82(k82, (base ? base + '/' : '') + en.name); b82 = await batch82(); }
+        }
+      };
+      try { for (const en of entries82) await walk82(en, ''); } catch (er82) { /* часть дерева не прочиталась */ }
+      if (!out82.length) { status('Папку не удалось прочитать — выбери через кнопку 📁'); return; }
+      status('Папка: файлов ' + out82.length + ' — загружаю…');
+      for (const it82 of out82) attachAnyFile(it82.file, it82.path);
+    })();
+  } else {
+    for (const f81 of files) attachAnyFile(f81);
+    status(files.length > 1 ? 'Принял вложений: ' + files.length : 'Принял «' + files[0].name + '»');
+  }
+});
+$('send').onclick = send;
+$('in').addEventListener('keydown', e => {
+  if (e.key==='Enter' && !e.shiftKey){ e.preventDefault(); send(); }
+});
+$('btnHome').onclick = () => newChat();
+
+/* ---- голос: микрофон (речевой ввод пользователя; отвечает Лиора текстом) ---- */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null, listening = false;
+$('btnMic').innerHTML = SVG_MIC;
+if (!SR) {
+  $('btnMic').disabled = true;
+  $('btnMic').style.opacity = .4;
+  $('btnMic').title = 'Распознавание речи не поддерживается этим браузером (работает в Chrome и Edge)';
+}
+$('btnMic').onclick = () => {
+  if (!SR) { status('Голосовой ввод работает в Chrome и Edge — в этом браузере он недоступен'); return; }
+  if (listening) { try { rec.stop(); } catch(e){} return; }
+  try {
+    rec = new SR();
+    rec.lang = 'ru-RU'; rec.interimResults = true; rec.maxAlternatives = 1;
+    listening = true;
+    $('btnMic').classList.add('rec');
+    status('Слушаю… говори — закончишь, и сообщение уйдёт');
+    let finalText = '';
+    rec.onresult = e => {
+      let interim = '';
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        if (e.results[i].isFinal) finalText += e.results[i][0].transcript;
+        else interim += e.results[i][0].transcript;
+      }
+      $('in').value = (finalText || interim).trim();
+    };
+    rec.onerror = ev => { status('Микрофон: ' + (ev.error === 'not-allowed' ? 'нет доступа — разреши микрофон в браузере' : ev.error)); };
+    rec.onend = () => {
+      listening = false;
+      $('btnMic').classList.remove('rec');
+      if ($('in').value.trim()) send();
+      else status('');
+    };
+    rec.start();
+  } catch(e){
+    listening = false;
+    $('btnMic').classList.remove('rec');
+    status('Не получилось включить микрофон: ' + e.message);
+  }
+};
+
+// индикатор мозга обновляется сам каждые 30 секунд
+setInterval(refreshHealth, 30000);
+
+let openChatStamp = null;
+setInterval(async () => {
+  try {
+    const list = await api('/api/sessions');
+    refreshSessions(list);
+    const cur = list.find(s => s.id === sessionId);
+    if (!cur) { openChatStamp = null; return; }
+    const st = cur.updated + '|' + cur.count + '|' + cur.title;
+    if (st === openChatStamp) return;
+    const first = openChatStamp === null;
+    openChatStamp = st;
+    if (!first && !streamingSids.has(sessionId) && !cur.busy) await loadSession(sessionId);
+  } catch (e) { /* сеть моргнула — попробуем на следующем тике */ }
+}, 6000);
+/* на узких экранах плейсхолдер короче — не переносится и не подрезается */
+const setPh = () => { $('in').placeholder = window.innerWidth <= 640 ? 'Спроси что угодно…' : 'Спроси что угодно или дай задачу'; };
+window.addEventListener('resize', setPh);
+setPh();
+(async () => {
+  switchView(localStorage.getItem('liora_view') || 'chat');
+  setPanel(false);   // при входе панель закрыта — откроется сама при работе с файлами
+  $('fpBody').innerHTML = FP_EMPTY;
+  try {
+    await refreshMe();      // сначала роль: строка мозга сразу правильная (Liora-1.0 у юзера)
+    await refreshHealth();
+    const saved = localStorage.getItem('liora_sid');
+    const list = await api('/api/sessions');
+    if (saved && list.some(s=>s.id===saved)) await loadSession(saved);
+    else if (list.length) await loadSession(list[0].id);
+    else await newChat(false);
+    refreshSessions();
+  } catch(e){ status('Ошибка инициализации: ' + e.message); }
+})();
+</script>
+</body>
+</html>

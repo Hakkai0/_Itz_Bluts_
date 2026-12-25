@@ -1,0 +1,12 @@
+{
+  "name": "liora-desktop",
+  "version": "2.23.4",
+  "description": "Ліора — приложение для ПК: чат, голос с wake-словом «лиора», трей, автозапуск",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "electron": "^33.0.0"
+  }
+}

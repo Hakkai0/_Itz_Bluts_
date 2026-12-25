@@ -1,0 +1,1 @@
+{"name":"liora-browser","version":"1.0.0","private":true,"description":"Встроенный модуль браузера Ліоры (сборка 81) — playwright-core; браузер берётся из системы (Edge/Chrome)","dependencies":{"playwright-core":"^1.65.1"}}

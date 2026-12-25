@@ -1,0 +1,17 @@
+{
+  "name": "liora-agent",
+  "version": "2.23.4",
+  "description": "Liora — ИИ-агент: чат с инструментами, приложение для ПК с голосом (wake-слово «лиора»), управление компьютером (мышь, экран, мониторы, свои python-инструменты), память на диске, локальный мозг как резерв.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "jimp": "^0.22.12",
+    "node-llama-cpp": "^3.22.3",
+    "playwright-core": "^1.65.1"
+  }
+}

@@ -1,0 +1,8 @@
+# Голосовой модуль Ліоры (tools/voice_worker.py) и управление ПК (tools/pc_control.py)
+# Ставит: START_APP.bat (или вручную: pip install -r tools/requirements_voice.txt)
+faster-whisper>=1.0
+sounddevice>=0.4.6
+webrtcvad-wheels>=2.0.14
+pyautogui>=0.9.54
+pillow>=10.0
+pyperclip>=1.8

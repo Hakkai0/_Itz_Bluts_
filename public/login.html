@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Лиора · вход</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<style>
+  :root{--tx:#1a1a1a;--tx3:#6a6f78;--line:#e6e8ec;--err:#c0392b}
+  body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#ffffff;color:var(--tx);font:15px/1.5 "Segoe UI",system-ui,Arial,sans-serif}
+  .card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:28px 24px;width:min(92vw,360px);box-shadow:0 8px 30px rgba(0,0,0,.06)}
+  h1{font-size:19px;margin:0 0 6px}
+  p{margin:0 0 14px;color:var(--tx3);font-size:13px}
+  input{width:100%;box-sizing:border-box;background:#fff;border:1px solid var(--line);border-radius:8px;color:var(--tx);padding:10px 12px;font-size:15px;outline:none}
+  input:focus{border-color:#1a1a1a}
+  .pwwrap{position:relative;margin-top:8px}
+  .pwwrap input{padding-right:42px}
+  .pwwrap button{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:auto;margin:0;background:none;border:none;color:var(--tx3);padding:6px;cursor:pointer;display:flex;border-radius:6px}
+  .pwwrap button:hover{color:var(--tx);background:#f2f3f5}
+  button{width:100%;margin-top:10px;background:#111318;border:none;border-radius:8px;color:#fff;padding:10px;font-size:15px;cursor:pointer}
+  button:hover{background:#000}
+  #err{color:var(--err);font-size:13px;margin-top:10px;min-height:16px}
+</style></head><body>
+<div class="card">
+  <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">
+    <img src="/favicon.svg" alt="Логотип Liora" width="46" height="46" style="border-radius:10px;display:block">
+    <h1 style="margin:0">Лиора · вход</h1>
+  </div>
+  <p>Вход по аккаунту. Регистрация закрыта — аккаунты выдаёт владелец.</p>
+  <input id="lg" type="text" placeholder="Логин" autocomplete="username">
+  <div class="pwwrap">
+    <input id="pw" type="password" placeholder="Пароль" autocomplete="current-password">
+    <button id="eye" title="Показать пароль" type="button"></button>
+  </div>
+  <button id="go">Войти</button>
+  <div id="err"></div>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const EYE = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+const EYE_OFF = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/><path d="M4 4l16 16"/></svg>';
+let shown = false;
+function setEye(){ $('eye').innerHTML = shown ? EYE_OFF : EYE; $('pw').type = shown ? 'text' : 'password'; $('eye').title = shown ? 'Скрыть пароль' : 'Показать пароль'; }
+setEye();
+$('eye').onclick = () => { shown = !shown; setEye(); };
+async function go(){
+  const b = $('go'); b.disabled = true; b.textContent = 'Проверяю…'; $('err').textContent = '';
+  try{
+    const r = await fetch('/api/login', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ login: $('lg').value.trim(), password: $('pw').value }) });
+    if (r.ok){
+      try { sessionStorage.setItem('liora_pw', $('pw').value); } catch(e){}
+      location.href = '/'; return;
+    }
+    const j = await r.json().catch(() => ({}));
+    $('err').textContent = j.error || ('Ошибка ' + r.status);
+  }catch(e){ $('err').textContent = 'Сервер недоступен: ' + e.message; }
+  b.disabled = false; b.textContent = 'Войти';
+}
+$('go').onclick = go;
+const ent = e => { if (e.key === 'Enter') go(); };
+$('lg').addEventListener('keydown', ent);
+$('pw').addEventListener('keydown', ent);
+$('lg').focus();
+</script>
+</body></html>
